@@ -1,0 +1,479 @@
+<!--
+  Copyright (c) 2026 Alan Miller
+  Released under the MIT License
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relationshapez: Fibonacci Simplify</title>
+  <style>
+    :root {
+      --gw-blue: #033C5A;
+      --gw-buff: #D6BF91;
+      --gw-buff-dark: #AA9868;
+      --white: #ffffff;
+      --soft: #f7f4ee;
+      --ink: #15222b;
+      --bad: #8a1f1f;
+      --good: #145c32;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    main {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .card {
+      background: var(--white);
+      border: 2px solid var(--gw-buff);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 10px rgba(3, 60, 90, 0.09);
+    }
+
+    .label {
+      color: var(--gw-blue);
+      font-weight: 750;
+      font-size: 0.86rem;
+      margin-bottom: 8px;
+    }
+
+    .problem {
+      font-size: clamp(1.18rem, 5vw, 1.65rem);
+      line-height: 1.65;
+      text-align: center;
+      overflow-x: auto;
+      padding: 4px 0 8px;
+      color: var(--ink);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .answer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 2px solid var(--gw-buff);
+      border-radius: 12px;
+      background: var(--white);
+      padding: 4px 8px;
+      min-width: 0;
+    }
+
+    .answer-wrap span {
+      color: var(--gw-blue);
+      font-weight: 800;
+      font-size: 1.15rem;
+      white-space: nowrap;
+    }
+
+    .fib-answer {
+      color: var(--gw-blue);
+      font-weight: 800;
+      font-size: 1.35rem;
+      white-space: nowrap;
+    }
+
+    .fib-answer input {
+      width: 3.5rem;
+      border: 0;
+      border-bottom: 2px solid var(--gw-buff);
+      outline: 0;
+      font-size: 0.78rem;
+      font-weight: 750;
+      padding: 1px 2px;
+      text-align: center;
+      vertical-align: sub;
+      background: transparent;
+      color: var(--ink);
+    }
+
+    input {
+      min-width: 0;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--gw-blue);
+      color: var(--gw-buff);
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .secondary {
+      background: var(--gw-buff);
+      color: var(--gw-blue);
+    }
+
+    .result {
+      display: none;
+      margin-top: 12px;
+      border-top: 1px solid var(--gw-buff);
+      padding-top: 12px;
+    }
+
+    .status {
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .status.good {
+      color: var(--good);
+    }
+
+    .status.bad {
+      color: var(--bad);
+    }
+
+    .solution {
+      overflow-x: auto;
+      line-height: 1.7;
+      font-size: 1rem;
+    }
+
+    .solution div {
+      padding: 2px 0;
+      white-space: nowrap;
+    }
+
+    sub {
+      font-size: 0.7em;
+    }
+
+    @media (max-width: 520px) {
+      main {
+        padding: 10px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .answer-wrap {
+        grid-column: 1 / -1;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <div class="label">Simplify</div>
+      <div id="problem" class="problem"></div>
+      <div class="controls">
+        <label class="answer-wrap" aria-label="Answer Fibonacci index">
+          <span>? =</span>
+          <input id="answer" type="number" inputmode="numeric" min="0" placeholder="index">
+        </label>
+        <button id="check">Check</button>
+        <button id="refresh" class="secondary">Refresh</button>
+      </div>
+      <div id="result" class="result">
+        <div id="status" class="status"></div>
+        <div id="solution" class="solution"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const F = "F";
+    const used = new Map();
+    let current = null;
+
+    const rint = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const f = n => `${F}<sub>${n}</sub>`;
+    const pm = n => n % 2 === 0 ? "1" : "-1";
+    const ell = (a, b, step = 1, squares = false) => {
+      const terms = [];
+      for (let k = a; k <= Math.min(b, a + 4 * step); k += step) {
+        terms.push(squares ? `(${f(k)})<sup>2</sup>` : f(k));
+      }
+      if (b > a + 4 * step) terms.push("⋯", squares ? `(${f(b)})<sup>2</sup>` : f(b));
+      return terms.join(" + ");
+    };
+
+    const cleanDisplay = text => text.replace(/- -1/g, "+ 1");
+
+    function item(id, name, make) {
+      return { id, name, make };
+    }
+
+    const categories = [
+      item("cassini-add-add", "Cassini + Addition + Addition", () => {
+        const n = rint(8, 40);
+        return {
+          answer: n + 4,
+          problem: `(${f(n - 1)}${f(n + 1)} - ${pm(n)}) / ${f(n)} + ${f(n + 1)} + ${f(n + 3)}`,
+          solution: [
+            `(${f(n)})<sup>2</sup> / ${f(n)} + ${f(n + 1)} + ${f(n + 3)}`,
+            `${f(n)} + ${f(n + 1)} + ${f(n + 3)}`,
+            `${f(n + 2)} + ${f(n + 3)}`,
+            `${f(n + 4)}`
+          ]
+        };
+      }),
+      item("cassini-add-diff", "Cassini + Addition + Difference", () => {
+        const n = rint(8, 40);
+        return {
+          answer: n,
+          problem: `(${f(n - 1)}${f(n + 1)} - ${pm(n)}) / ${f(n)} + ${f(n + 1)} - ${f(n + 1)}`,
+          solution: [
+            `(${f(n)})<sup>2</sup> / ${f(n)} + ${f(n + 1)} - ${f(n + 1)}`,
+            `${f(n)} + ${f(n + 1)} - ${f(n + 1)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      }),
+      item("cassini-diff-add", "Cassini + Difference + Addition", () => {
+        const n = rint(8, 40);
+        return {
+          answer: n + 2,
+          problem: `${f(n + 2)} - ${f(n + 1)} + (${f(n)}${f(n + 2)} - ${pm(n + 1)}) / ${f(n + 1)}`,
+          solution: [
+            `${f(n)} + (${f(n + 1)})<sup>2</sup> / ${f(n + 1)}`,
+            `${f(n)} + ${f(n + 1)}`,
+            `${f(n + 2)}`
+          ]
+        };
+      }),
+      item("squares-add-add", "Squares + Addition + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 4,
+          problem: `(${ell(1, n, 1, true)}) / ${f(n + 1)} + ${f(n + 1)} + ${f(n + 3)}`,
+          solution: [
+            `(${f(n)}${f(n + 1)}) / ${f(n + 1)} + ${f(n + 1)} + ${f(n + 3)}`,
+            `${f(n)} + ${f(n + 1)} + ${f(n + 3)}`,
+            `${f(n + 2)} + ${f(n + 3)}`,
+            `${f(n + 4)}`
+          ]
+        };
+      }),
+      item("squares-add-diff", "Squares + Addition + Difference", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n,
+          problem: `(${ell(1, n, 1, true)}) / ${f(n + 1)} + ${f(n + 1)} - ${f(n + 1)}`,
+          solution: [
+            `(${f(n)}${f(n + 1)}) / ${f(n + 1)} + ${f(n + 1)} - ${f(n + 1)}`,
+            `${f(n)} + ${f(n + 1)} - ${f(n + 1)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      }),
+      item("squares-diff-add", "Squares + Difference + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 2,
+          problem: `${f(n + 2)} - ${f(n + 1)} + (${ell(1, n + 1, 1, true)}) / ${f(n + 2)}`,
+          solution: [
+            `${f(n)} + (${f(n + 1)}${f(n + 2)}) / ${f(n + 2)}`,
+            `${f(n)} + ${f(n + 1)}`,
+            `${f(n + 2)}`
+          ]
+        };
+      }),
+      item("all-sum-add-add", "All-Term Sum + Addition + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 4,
+          problem: `(1 + ${ell(1, n - 2)}) + ${f(n + 1)} + ${f(n + 3)}`,
+          solution: [
+            `${f(n)} + ${f(n + 1)} + ${f(n + 3)}`,
+            `${f(n + 2)} + ${f(n + 3)}`,
+            `${f(n + 4)}`
+          ]
+        };
+      }),
+      item("all-sum-add-diff", "All-Term Sum + Addition + Difference", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n,
+          problem: `(1 + ${ell(1, n - 2)}) + ${f(n + 1)} - ${f(n + 1)}`,
+          solution: [
+            `${f(n)} + ${f(n + 1)} - ${f(n + 1)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      }),
+      item("odd-sum-add-add", "Odd Sum + Addition + Addition", () => {
+        const n = rint(5, 16);
+        return {
+          answer: 2 * n + 4,
+          problem: `(${ell(1, 2 * n - 1, 2)}) + ${f(2 * n + 1)} + ${f(2 * n + 3)}`,
+          solution: [
+            `${f(2 * n)} + ${f(2 * n + 1)} + ${f(2 * n + 3)}`,
+            `${f(2 * n + 2)} + ${f(2 * n + 3)}`,
+            `${f(2 * n + 4)}`
+          ]
+        };
+      }),
+      item("even-sum-add-add", "Even Sum + Addition + Addition", () => {
+        const n = rint(5, 16);
+        return {
+          answer: 2 * n + 5,
+          problem: `(1 + ${ell(2, 2 * n, 2)}) + ${f(2 * n + 2)} + ${f(2 * n + 4)}`,
+          solution: [
+            `${f(2 * n + 1)} + ${f(2 * n + 2)} + ${f(2 * n + 4)}`,
+            `${f(2 * n + 3)} + ${f(2 * n + 4)}`,
+            `${f(2 * n + 5)}`
+          ]
+        };
+      }),
+      item("cassini-squares-add", "Cassini + Squares + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 2,
+          problem: `(${f(n - 1)}${f(n + 1)} - ${pm(n)}) / ${f(n)} + (${ell(1, n + 1, 1, true)}) / ${f(n + 2)}`,
+          solution: [
+            `(${f(n)})<sup>2</sup> / ${f(n)} + (${f(n + 1)}${f(n + 2)}) / ${f(n + 2)}`,
+            `${f(n)} + ${f(n + 1)}`,
+            `${f(n + 2)}`
+          ]
+        };
+      }),
+      item("cassini-sum-add", "Cassini + All-Term Sum + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 2,
+          problem: `(${f(n - 1)}${f(n + 1)} - ${pm(n)}) / ${f(n)} + (1 + ${ell(1, n - 1)})`,
+          solution: [
+            `(${f(n)})<sup>2</sup> / ${f(n)} + ${f(n + 1)}`,
+            `${f(n)} + ${f(n + 1)}`,
+            `${f(n + 2)}`
+          ]
+        };
+      }),
+      item("squares-sum-add", "Squares + All-Term Sum + Addition", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n + 2,
+          problem: `(${ell(1, n, 1, true)}) / ${f(n + 1)} + (1 + ${ell(1, n - 1)})`,
+          solution: [
+            `(${f(n)}${f(n + 1)}) / ${f(n + 1)} + ${f(n + 1)}`,
+            `${f(n)} + ${f(n + 1)}`,
+            `${f(n + 2)}`
+          ]
+        };
+      }),
+      item("cassini-squares-diff", "Cassini + Squares + Difference", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n,
+          problem: `(${f(n + 1)}${f(n + 3)} - ${pm(n + 2)}) / ${f(n + 2)} - (${ell(1, n + 1, 1, true)}) / ${f(n + 2)}`,
+          solution: [
+            `(${f(n + 2)})<sup>2</sup> / ${f(n + 2)} - (${f(n + 1)}${f(n + 2)}) / ${f(n + 2)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      }),
+      item("cassini-sum-diff", "Cassini + All-Term Sum + Difference", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n,
+          problem: `(${f(n + 1)}${f(n + 3)} - ${pm(n + 2)}) / ${f(n + 2)} - (1 + ${ell(1, n - 1)})`,
+          solution: [
+            `(${f(n + 2)})<sup>2</sup> / ${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      }),
+      item("squares-sum-diff", "Squares + All-Term Sum + Difference", () => {
+        const n = rint(8, 32);
+        return {
+          answer: n,
+          problem: `(${ell(1, n + 2, 1, true)}) / ${f(n + 3)} - (1 + ${ell(1, n - 1)})`,
+          solution: [
+            `(${f(n + 2)}${f(n + 3)}) / ${f(n + 3)} - ${f(n + 1)}`,
+            `${f(n + 2)} - ${f(n + 1)}`,
+            `${f(n)}`
+          ]
+        };
+      })
+    ];
+
+    function pickCategory() {
+      return categories[rint(0, categories.length - 1)];
+    }
+
+    function generate() {
+      let category = pickCategory();
+      let problem = category.make();
+      let signature = problem.problem;
+      let tries = 0;
+      while ((used.get(category.id) || new Set()).has(signature) && tries < 40) {
+        problem = category.make();
+        signature = problem.problem;
+        tries++;
+      }
+      if (!used.has(category.id)) used.set(category.id, new Set());
+      used.get(category.id).add(signature);
+      current = { category, ...problem };
+      document.getElementById("problem").innerHTML = `${cleanDisplay(problem.problem)} = ${f("?")}`;
+      document.getElementById("answer").value = "";
+      document.getElementById("result").style.display = "none";
+      document.getElementById("answer").focus();
+    }
+
+    function check() {
+      if (!current) return;
+      const raw = document.getElementById("answer").value.trim();
+      const guess = Number(raw);
+      const ok = raw !== "" && Number.isInteger(guess) && guess === current.answer;
+      const status = document.getElementById("status");
+      status.textContent = ok ? "Correct" : `Answer: F${current.answer}`;
+      status.className = `status ${ok ? "good" : "bad"}`;
+      document.getElementById("solution").innerHTML = current.solution
+        .map((line, i) => `<div>${i === 0 ? "" : "= "}${cleanDisplay(line)}</div>`)
+        .join("");
+      document.getElementById("result").style.display = "block";
+    }
+
+    document.getElementById("check").addEventListener("click", check);
+    document.getElementById("refresh").addEventListener("click", generate);
+    document.getElementById("answer").addEventListener("keydown", event => {
+      if (event.key === "Enter") check();
+    });
+
+    generate();
+  </script>
+</body>
+</html>
